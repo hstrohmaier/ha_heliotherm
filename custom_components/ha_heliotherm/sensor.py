@@ -4,21 +4,57 @@ import logging
 from typing import Any
 
 from homeassistant.components.sensor import SensorEntity, SensorDeviceClass
+from homeassistant.const import EntityCategory
+from homeassistant.core import callback
 
 from .entity_common import HubBackedEntity, setup_platform_from_types
 from .const import SENSOR_TYPES, MySensorEntityDescription
 
 _LOGGER = logging.getLogger(__name__)
 
+MODBUS_READ_STATUS = MySensorEntityDescription(
+    key="modbus_read_status",
+    translation_key="modbus_read_status",
+    device_class=SensorDeviceClass.ENUM,
+    entity_category=EntityCategory.DIAGNOSTIC,
+    options=["successful", "failed"],
+)
+
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    return await setup_platform_from_types(
+    await setup_platform_from_types(
         hass=hass,
         entry=entry,
         async_add_entities=async_add_entities,
         types_dict=SENSOR_TYPES,
         entity_cls=MySensor,
     )
+    return await setup_platform_from_types(
+        hass=hass,
+        entry=entry,
+        async_add_entities=async_add_entities,
+        types_dict={MODBUS_READ_STATUS.key: MODBUS_READ_STATUS},
+        entity_cls=ModbusReadStatus,
+    )
+
+
+class ModbusReadStatus(HubBackedEntity, SensorEntity):
+    """Report each completed Modbus read cycle."""
+
+    _attr_native_value: str | None = None
+
+    async def async_added_to_hass(self) -> None:
+        self._unsubscribe_read_result = self._hub.async_subscribe_read_result(
+            self._on_read_result
+        )
+
+    async def async_will_remove_from_hass(self) -> None:
+        self._unsubscribe_read_result()
+
+    @callback
+    def _on_read_result(self, successful: bool) -> None:
+        self._attr_native_value = "successful" if successful else "failed"
+        self.async_write_ha_state()
 
 
 class MySensor(HubBackedEntity, SensorEntity):

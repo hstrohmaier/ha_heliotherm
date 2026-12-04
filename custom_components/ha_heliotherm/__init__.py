@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 from datetime import timedelta
 import threading
-from typing import Any, Dict, Iterable, Tuple, Optional
+from typing import Any, Callable, Dict, Iterable, Tuple, Optional
 
 
 from pymodbus.client import ModbusTcpClient
@@ -159,7 +159,24 @@ class MyModbusHub:
         self._hostid = hostid
         self._unsub_interval_method = None
         self._sensors = []
+        self._read_result_listeners: set[Callable[[bool], None]] = set()
         self.data: Dict[str, Any] = {}
+
+    @callback
+    def async_subscribe_read_result(
+        self, listener: Callable[[bool], None]
+    ) -> Callable[[], None]:
+        """Subscribe to completed read cycles without affecting polling."""
+        self._read_result_listeners.add(listener)
+        return lambda: self._read_result_listeners.discard(listener)
+
+    @callback
+    def _async_report_read_result(self, successful: bool) -> None:
+        for listener in tuple(self._read_result_listeners):
+            try:
+                listener(successful)
+            except Exception:
+                _LOGGER.exception("Could not report Modbus read result")
 
     @callback
     def async_add_my_modbus_sensor(self, update_callback):
@@ -203,7 +220,13 @@ class MyModbusHub:
         if not self._sensors:
             return
 
-        update_result = await self._hass.async_add_executor_job(self._do_read_cycle)
+        try:
+            update_result = await self._hass.async_add_executor_job(self._do_read_cycle)
+        except Exception:
+            self._async_report_read_result(False)
+            raise
+
+        self._async_report_read_result(bool(update_result))
 
         if update_result:
             for update_callback in self._sensors:

@@ -29,6 +29,9 @@
   },
   "entity": {
     "sensor": {
+      "modbus_read_status": {
+        "name": "Modbus-Abfragestatus"
+      },
       "temp_aussen": {
         "name": "Temp. Aussen"
       },

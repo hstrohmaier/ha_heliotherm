@@ -38,6 +38,11 @@ When adding the component to the Home Assistant intance, the config dialog will 
 
 The integration creates multiple entities for recieving that states of the heatpump and for controlling mode of operation, heating room temperature and warm water heating.
 
+The **Modbus read status** diagnostic sensor starts as `unknown` and reports
+`successful` or `failed` after each completed Modbus read cycle. Home Assistant's
+`last_reported` field records repeated results. If a cycle does not finish, the
+previous report remains available.
+
 ## Activating Modbus-TCP using Heliotherm Webinterface
 - Go to the default web page of your Heliotherm. (Served on port 80 of HT-IP address)
 - 'swipe' left to page 3 of the default UI (the little circles at the bottom represent the page you are looking at and can you also press the 3rd circle)
